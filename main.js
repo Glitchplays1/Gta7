@@ -310,7 +310,7 @@ function closeCommandConsole() {
     renderer.domElement.requestPointerLock?.();
 }
 function runGtaCommand(raw) {
-    const parts = raw.trim().replace(/^\\//, '').split(/\\s+/);
+    const parts = raw.trim().replace(/^\//, '').split(/\s+/);
     const command = (parts.shift() || '').toLowerCase();
     if (!command) return;
     if (command === 'help') {
