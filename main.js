@@ -287,8 +287,8 @@ export let currentVehicle = null;
 // GTA 7 Minecraft-style slash command autocomplete.
 const commandPanel = document.createElement('div');
 commandPanel.id = 'gta7-command-panel';
-commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:12px;bottom:58px;width:min(340px,calc(100vw - 24px));color:#fff;font:13px Arial,sans-serif;text-shadow:1px 1px #000';
-commandPanel.innerHTML = '<div id="gta7-command-suggestions" style="display:none;max-height:190px;overflow:auto;background:rgba(0,0,0,.82);padding:7px 9px 4px;border:1px solid rgba(255,255,255,.12);border-bottom:0"></div><div id="gta7-command-log" style="max-height:76px;overflow:auto;background:rgba(0,0,0,.62);padding:4px 8px;color:#ddd;line-height:1.45"></div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/" style="box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.88);color:white;font:14px monospace;outline:none">';
+commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:8px;bottom:54px;width:min(280px,calc(100vw - 16px));color:#fff;font:13px Arial,sans-serif;text-shadow:1px 1px #000;pointer-events:auto';
+commandPanel.innerHTML = '<div id="gta7-command-suggestions" style="display:none;max-height:210px;overflow-y:auto;background:rgba(0,0,0,.86);padding:5px 7px 3px;border:1px solid rgba(255,255,255,.14);border-bottom:0"></div><div id="gta7-command-log" style="max-height:76px;overflow:auto;background:rgba(0,0,0,.62);padding:4px 8px;color:#ddd;line-height:1.45"></div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/" style="box-sizing:border-box;width:100%;padding:6px 8px;border:1px solid rgba(255,255,255,.24);background:rgba(0,0,0,.9);color:white;font:14px monospace;outline:none">';
 document.body.appendChild(commandPanel);
 
 const commandOpenButton = document.createElement('button');
@@ -320,14 +320,21 @@ function commandMessage(message, color = '#ddd') {
 }
 function renderCommandSuggestions() {
     const value = commandInput.value.trim().toLowerCase();
-    const first = value.split(/\s+/)[0];
-    visibleSuggestions = value.startsWith('/') && !value.includes(' ')
-        ? gtaCommands.filter(item => item.name.startsWith(first))
-        : value === '/give' || value.startsWith('/give ')
-            ? [{name:'/give money',detail:'Add cash to your account'},{name:'/give cash',detail:'Add cash to your account'}].filter(item => item.name.startsWith(value))
-            : value === '/fly' || value.startsWith('/fly ')
-                ? [{name:'/fly on',detail:'Enable flight'},{name:'/fly off',detail:'Disable flight'}].filter(item => item.name.startsWith(value))
-                : [];
+    let matches = [];
+    if (value === '/give' || value.startsWith('/give ')) {
+        matches = [
+            {name:'/give money',detail:'Add cash'},
+            {name:'/give cash',detail:'Add cash'}
+        ].filter(item => item.name.startsWith(value));
+    } else if (value === '/fly' || value.startsWith('/fly ')) {
+        matches = [
+            {name:'/fly on',detail:'Enable flight'},
+            {name:'/fly off',detail:'Disable flight'}
+        ].filter(item => item.name.startsWith(value));
+    } else if (value.startsWith('/') && !value.includes(' ')) {
+        matches = gtaCommands.filter(item => item.name.startsWith(value));
+    }
+    visibleSuggestions = matches;
     commandSuggestions.replaceChildren();
     if (!visibleSuggestions.length) {
         commandSuggestions.style.display = 'none';
@@ -337,16 +344,16 @@ function renderCommandSuggestions() {
     selectedSuggestion = Math.min(selectedSuggestion, visibleSuggestions.length - 1);
     visibleSuggestions.forEach((item, index) => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:3px 5px;color:' + (index === selectedSuggestion ? '#fff' : '#c7c7c7') + ';background:' + (index === selectedSuggestion ? 'rgba(255,255,255,.16)' : 'transparent') + ';font:13px monospace;cursor:pointer';
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px;padding:1px 4px;color:' + (index === selectedSuggestion ? '#fff' : '#c9c9c9') + ';background:' + (index === selectedSuggestion ? 'rgba(255,255,255,.13)' : 'transparent') + ';font:13px monospace;cursor:pointer';
         const name = document.createElement('span');
         name.textContent = item.name;
         const detail = document.createElement('span');
         detail.textContent = item.detail;
-        detail.style.cssText = 'font:11px Arial,sans-serif;color:#aaa';
+        detail.style.cssText = 'font:10px Arial,sans-serif;color:#999;text-align:right';
         row.append(name, detail);
         row.addEventListener('mousedown', event => {
             event.preventDefault();
-            commandInput.value = item.name + (item.name === '/give money' || item.name === '/give cash' ? ' ' : '');
+            commandInput.value = item.name + (item.name === '/give money' || item.name === '/give cash' ? ' ' : item.name === '/fly on' || item.name === '/fly off' ? '' : '');
             renderCommandSuggestions();
             commandInput.focus();
         });
