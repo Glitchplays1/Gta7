@@ -317,14 +317,14 @@ function closeCommandConsole() {
     renderer.domElement.requestPointerLock?.();
 }
 function runGtaCommand(raw) {
-    const parts = raw.trim().replace(/^\//, '').split(/\s+/);
+    const parts = raw.trim().replace(/^\\//, '').split(/\\s+/);
     const command = (parts.shift() || '').toLowerCase();
     if (!command) return;
     if (command === 'help') {
         commandMessage('/fly [on|off] — toggle flight; Space up, C down', '#c4b5fd');
-        commandMessage('/tp x z  OR  /tp x y z — teleport to coordinates', '#c4b5fd');
+        commandMessage('/tp x z OR /tp x y z — teleport', '#c4b5fd');
         commandMessage('/give money amount — add cash', '#c4b5fd');
-        commandMessage('/write message — display a message', '#c4b5fd');
+        commandMessage('/write message — show a message', '#c4b5fd');
         return;
     }
     if (command === 'fly') {
@@ -336,20 +336,22 @@ function runGtaCommand(raw) {
         isFlying = setting === 'on' ? true : setting === 'off' ? false : !isFlying;
         verticalVelocity = 0;
         isJumping = false;
-        commandMessage('Flight ' + (isFlying ? 'enabled' : 'disabled') + '. WASD move, Space up, C down.', '#86efac');
+        commandMessage('Flight ' + (isFlying ? 'enabled' : 'disabled') + '.', '#86efac');
         return;
     }
     if (command === 'tp') {
         if (!character) { commandMessage('Character is not ready yet.', '#fca5a5'); return; }
         const nums = parts.map(Number);
         if ((nums.length !== 2 && nums.length !== 3) || nums.some(n => !Number.isFinite(n)) || nums.some(n => Math.abs(n) > 5000)) {
-            commandMessage('Usage: /tp x z  OR  /tp x y z', '#fca5a5'); return;
+            commandMessage('Usage: /tp x z OR /tp x y z', '#fca5a5'); return;
         }
         const [x, y, z] = nums.length === 2 ? [nums[0], null, nums[1]] : nums;
         const targetY = y === null ? terrain.getWalkableHeight(x, z) + 0.05 : y;
-        if (currentVehicle) currentVehicle.mesh.position.set(x, targetY, z);
+        if (currentVehicle) {
+            currentVehicle.mesh.position.set(x, targetY, z);
+            currentVehicle.velocity = 0;
+        }
         character.position.set(x, targetY, z);
-        if (currentVehicle) currentVehicle.velocity = 0;
         commandMessage('Teleported to ' + [x, targetY, z].map(n => n.toFixed(1)).join(', '), '#86efac');
         return;
     }
@@ -360,7 +362,34 @@ function runGtaCommand(raw) {
             commandMessage('Usage: /give money amount', '#fca5a5'); return;
         }
         setCash(cash + Math.floor(amount));
-        commandMessage('Added 
+        commandMessage('Added $' + Math.floor(amount) + '.', '#86efac');
+        return;
+    }
+    if (command === 'write') {
+        const message = parts.join(' ');
+        if (!message) { commandMessage('Usage: /write your message', '#fca5a5'); return; }
+        commandMessage('You: ' + message, '#86efac');
+        return;
+    }
+    commandMessage('Unknown command. Type /help.', '#fca5a5');
+}
+commandInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+        const value = commandInput.value;
+        commandInput.value = '';
+        runGtaCommand(value);
+    } else if (event.key === 'Escape') {
+        closeCommandConsole();
+    }
+});
+window.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
+    if (event.key === '/' || event.key.toLowerCase() === 't') {
+        event.preventDefault();
+        openCommandConsole();
+    }
+});
+
 const gltfLoader = new GLTFLoader();
 const vehicleConfigs = {
     'ambulance.glb': { speed: 12, turnSpeed: 1.5, accel: 15, brake: 25 },
