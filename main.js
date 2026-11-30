@@ -284,12 +284,19 @@ export const spawnedVehicles = [];
 export let currentVehicle = null;
 
  
-// GTA 7 slash-command console. Press / or Enter to open.
+// GTA 7 slash-command console. Press T, /, Enter, or the COMMANDS button to open.
 const commandPanel = document.createElement('div');
 commandPanel.id = 'gta7-command-panel';
 commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:50%;top:16%;transform:translateX(-50%);width:min(560px,92vw);padding:14px;background:rgba(9,8,18,.96);border:1px solid #a855f7;border-radius:14px;color:#fff;font:14px Arial,sans-serif;box-shadow:0 12px 40px #000a';
 commandPanel.innerHTML = '<div style="font-weight:800;color:#d8b4fe;margin-bottom:8px">GTA 7 COMMANDS <span style="float:right;font-weight:400;color:#aaa">Enter run · Esc close</span></div><div id="gta7-command-log" style="max-height:150px;overflow:auto;margin-bottom:10px;color:#ddd;line-height:1.5">Type /help to see commands.</div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/help" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #8b5cf6;background:#171322;color:white;font:16px monospace;outline:none">';
 document.body.appendChild(commandPanel);
+
+const commandOpenButton = document.createElement('button');
+commandOpenButton.type = 'button';
+commandOpenButton.textContent = '⌨ COMMANDS';
+commandOpenButton.style.cssText = 'position:fixed;z-index:19999;top:14px;left:14px;padding:10px 14px;border:1px solid #a855f7;border-radius:10px;background:#21102f;color:white;font-weight:800;cursor:pointer';
+document.body.appendChild(commandOpenButton);
+commandOpenButton.addEventListener('click', openCommandConsole);
 const commandInput = commandPanel.querySelector('#gta7-command-input');
 const commandLog = commandPanel.querySelector('#gta7-command-log');
 function commandMessage(message, color = '#ddd') {
@@ -1492,7 +1499,7 @@ commandInput.addEventListener('keydown', event => {
 window.addEventListener('keydown', event => {
     if (commandPanel.style.display === 'block') return;
     if (event.repeat || event.target.closest('input,textarea,button,select')) return;
-    if (event.key === '/' || event.key === 'Enter') {
+    if (event.key === '/' || event.key === 'Enter' || event.key.toLowerCase() === 't') {
         event.preventDefault();
         openCommandConsole();
     }
