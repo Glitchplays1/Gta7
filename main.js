@@ -283,6 +283,1221 @@ const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft
 export const spawnedVehicles = [];
 export let currentVehicle = null;
 
+ 
+// GTA 7 slash-command console. Press / or Enter to open.
+const commandPanel = document.createElement('div');
+commandPanel.id = 'gta7-command-panel';
+commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:50%;top:16%;transform:translateX(-50%);width:min(560px,92vw);padding:14px;background:rgba(9,8,18,.96);border:1px solid #a855f7;border-radius:14px;color:#fff;font:14px Arial,sans-serif;box-shadow:0 12px 40px #000a';
+commandPanel.innerHTML = '<div style="font-weight:800;color:#d8b4fe;margin-bottom:8px">GTA 7 COMMANDS <span style="float:right;font-weight:400;color:#aaa">Enter run · Esc close</span></div><div id="gta7-command-log" style="max-height:150px;overflow:auto;margin-bottom:10px;color:#ddd;line-height:1.5">Type /help to see commands.</div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/help" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #8b5cf6;background:#171322;color:white;font:16px monospace;outline:none">';
+document.body.appendChild(commandPanel);
+const commandInput = commandPanel.querySelector('#gta7-command-input');
+const commandLog = commandPanel.querySelector('#gta7-command-log');
+function commandMessage(message, color = '#ddd') {
+    const line = document.createElement('div');
+    line.textContent = message;
+    line.style.color = color;
+    commandLog.appendChild(line);
+    commandLog.scrollTop = commandLog.scrollHeight;
+}
+function openCommandConsole() {
+    commandPanel.style.display = 'block';
+    document.exitPointerLock?.();
+    commandInput.focus();
+}
+function closeCommandConsole() {
+    commandPanel.style.display = 'none';
+    commandInput.blur();
+    renderer.domElement.requestPointerLock?.();
+}
+function runGtaCommand(raw) {
+    const parts = raw.trim().replace(/^\\//, '').split(/\\s+/);
+    const command = (parts.shift() || '').toLowerCase();
+    if (!command) return;
+    if (command === 'help') {
+        commandMessage('/fly [on|off] — toggle flight; Space up, C down', '#c4b5fd');
+        commandMessage('/tp x z  OR  /tp x y z — teleport to coordinates', '#c4b5fd');
+        commandMessage('/give money amount — add cash', '#c4b5fd');
+        commandMessage('/write message — display a message', '#c4b5fd');
+        return;
+    }
+    if (command === 'fly') {
+        if (currentVehicle || homeSystem.isInside()) {
+            commandMessage('Exit your vehicle or home before using /fly.', '#fca5a5');
+            return;
+        }
+        const setting = (parts[0] || 'toggle').toLowerCase();
+        isFlying = setting === 'on' ? true : setting === 'off' ? false : !isFlying;
+        verticalVelocity = 0;
+        isJumping = false;
+        commandMessage('Flight ' + (isFlying ? 'enabled' : 'disabled') + '. WASD move, Space up, C down.', '#86efac');
+        return;
+    }
+    if (command === 'tp') {
+        if (!character) { commandMessage('Character is not ready yet.', '#fca5a5'); return; }
+        const nums = parts.map(Number);
+        if ((nums.length !== 2 && nums.length !== 3) || nums.some(n => !Number.isFinite(n)) || nums.some(n => Math.abs(n) > 5000)) {
+            commandMessage('Usage: /tp x z  OR  /tp x y z', '#fca5a5'); return;
+        }
+        const [x, y, z] = nums.length === 2 ? [nums[0], null, nums[1]] : nums;
+        const targetY = y === null ? terrain.getWalkableHeight(x, z) + 0.05 : y;
+        if (currentVehicle) currentVehicle.mesh.position.set(x, targetY, z);
+        character.position.set(x, targetY, z);
+        if (currentVehicle) currentVehicle.velocity = 0;
+        commandMessage('Teleported to ' + [x, targetY, z].map(n => n.toFixed(1)).join(', '), '#86efac');
+        return;
+    }
+    if (command === 'give') {
+        const item = (parts.shift() || '').toLowerCase();
+        const amount = Number(parts[0]);
+        if (!['money', 'cash'].includes(item) || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+            commandMessage('Usage: /give money amount', '#fca5a5'); return;
+        }
+        setCash(cash + Math.floor(amount));
+        commandMessage('Added 
+const gltfLoader = new GLTFLoader();
+const vehicleConfigs = {
+    'ambulance.glb': { speed: 12, turnSpeed: 1.5, accel: 15, brake: 25 },
+    'cop_car.glb': { speed: 16, turnSpeed: 2.0, accel: 20, brake: 30 },
+    'green_car.glb': { speed: 14, turnSpeed: 1.8, accel: 18, brake: 28 },
+    'red_car.glb': { speed: 15, turnSpeed: 1.9, accel: 19, brake: 29 }
+};
+
+document.querySelectorAll('.vehicle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (!character) return;
+        const modelName = btn.dataset.model;
+        const modal = document.getElementById('vehicle-modal');
+        modal.style.opacity = '0';
+        setTimeout(() => modal.style.display = 'none', 300);
+        renderer.domElement.requestPointerLock();
+        
+        gltfLoader.load(`models/vehicles/${modelName}`, (gltf) => {
+            const vehicleGroup = new THREE.Group();
+            const vehicle = gltf.scene;
+            
+            // Adjust local rotation so the model faces the correct direction (forward along Z)
+            vehicle.rotation.y = -Math.PI / 2;
+            
+            // Scale up the vehicles to match character proportions better
+            vehicle.scale.set(2, 2, 2);
+            vehicle.traverse((child) => {
+                if (child.isMesh) {
+                    if (child.name.toLowerCase().includes('collider')) {
+                        child.visible = false;
+                        return;
+                    }
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        if (mat.name && mat.name.toLowerCase().includes('collider')) {
+                            child.visible = false;
+                            return;
+                        }
+                        mat.transparent = false;
+                        mat.depthWrite = true;
+                        mat.depthTest = true;
+                        mat.needsUpdate = true;
+                    });
+                }
+            });
+            
+            vehicleGroup.add(vehicle);
+            vehicleGroup.position.copy(character.position);
+            
+            // Move it 4 units forward in whatever direction the character is facing
+            const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(character.quaternion);
+            vehicleGroup.position.addScaledVector(forward, 4);
+            
+            // Ground the vehicle immediately so it doesn't float when not driven
+            const spawnY = terrain.getSupportHeight(vehicleGroup.position.x, vehicleGroup.position.z, character.position.y);
+            vehicleGroup.position.y = spawnY;
+            
+            scene.add(vehicleGroup);
+            spawnedVehicles.push({
+                mesh: vehicleGroup,
+                velocity: 0,
+                config: vehicleConfigs[modelName] || vehicleConfigs['green_car.glb'],
+                modelName: modelName
+            });
+        });
+    });
+});
+
+document.getElementById('close-vehicle-btn').addEventListener('click', () => {
+    const modal = document.getElementById('vehicle-modal');
+    modal.style.opacity = '0';
+    setTimeout(() => modal.style.display = 'none', 300);
+    renderer.domElement.requestPointerLock();
+});
+
+window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.target.closest('select, input, button')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (keys.hasOwnProperty(key)) {
+        keys[key] = true;
+        e.preventDefault();
+    }
+    
+    if (key === 'g' && character && !currentVehicle && !homeSystem.isInside()) {
+        isFlying = !isFlying;
+        verticalVelocity = 0;
+        isJumping = false;
+        interactionHint.textContent = isFlying
+            ? 'FLIGHT MODE ON · WASD move · Space rise · C descend · G land'
+            : 'FLIGHT MODE OFF';
+        interactionHint.style.display = 'block';
+        clearTimeout(interactionHint._timer);
+        interactionHint._timer = setTimeout(() => { interactionHint.style.display = 'none'; }, 2600);
+    }
+
+    if (key === 'v') {
+        const modal = document.getElementById('vehicle-modal');
+        if (modal.style.display === 'none' || !modal.style.display) {
+            modal.style.display = 'flex';
+            setTimeout(() => modal.style.opacity = '1', 10);
+            document.exitPointerLock();
+        } else {
+            modal.style.opacity = '0';
+            setTimeout(() => modal.style.display = 'none', 300);
+            renderer.domElement.requestPointerLock();
+        }
+    }
+    
+    if (key === 'e') {
+        if (homeSystem.isInside()) {
+            homeSystem.exit();
+            return;
+        }
+        if (homeSystem.enter()) return;
+        if (currentVehicle) {
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(currentVehicle.mesh.quaternion);
+            character.position.copy(currentVehicle.mesh.position).addScaledVector(right, 4);
+            character.position.y = terrain.getWalkableHeight(character.position.x, character.position.z) + 0.02;
+            character.visible = true;
+            currentVehicle = null;
+        } else if (character) {
+            let closest = null;
+            let minDist = Infinity;
+            spawnedVehicles.forEach(v => {
+                const dist = v.mesh.position.distanceTo(character.position);
+                if (dist < 4 && dist < minDist) {
+                    minDist = dist;
+                    closest = v;
+                }
+            });
+            if (closest) {
+                currentVehicle = closest;
+                character.visible = false;
+                // Move character to vehicle to keep map/sync somewhat close
+                character.position.copy(closest.mesh.position);
+            }
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.target.closest('select, input, button')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (keys.hasOwnProperty(key)) {
+        keys[key] = false;
+        e.preventDefault();
+    }
+});
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener('blur', () => { for (const key of Object.keys(keys)) keys[key] = false; });
+
+// Mouse Controls
+let cameraPitch = 0.2;
+
+renderer.domElement.addEventListener('click', () => {
+    if (document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock();
+    }
+});
+
+document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === renderer.domElement && character) {
+        character.rotation.y -= e.movementX * 0.003;
+        cameraPitch += e.movementY * 0.003; // inverted up/down look
+        cameraPitch = Math.max(-0.5, Math.min(1.2, cameraPitch)); // clamp to avoid flipping
+    }
+});
+
+// Game loop
+const speed = 5;
+const rotationSpeed = 3;
+let minimapTimer = 0;
+
+function fadeToAction(name, duration) {
+    if (activeAnimName === name) return;
+    const nextAction = animations[name];
+    if (!nextAction) return;
+    nextAction.reset().fadeIn(duration).play();
+    if (currentAction) currentAction.fadeOut(duration);
+    currentAction = nextAction;
+    activeAnimName = name;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    if (mixer) mixer.update(delta);
+
+    if (character) {
+        let movingForward = false;
+        let movingBackward = false;
+        let isRunning = false;
+        
+        if (homeSystem.isInside()) {
+            let move = 0;
+            if (keys.w || keys.ArrowUp) move = 1;
+            if (keys.s || keys.ArrowDown) move = -1;
+            const turn = (keys.a || keys.ArrowLeft ? 1 : 0) - (keys.d || keys.ArrowRight ? 1 : 0);
+            character.rotation.y += turn * rotationSpeed * delta;
+            character.translateZ(move * speed * delta);
+            character.position.x = THREE.MathUtils.clamp(character.position.x, -6.1, 6.1);
+            character.position.z = THREE.MathUtils.clamp(character.position.z, -5.1, 5.1);
+            character.position.y = 250.2;
+            const target = character.position.clone(); target.y += 1.5;
+            const offset = new THREE.Vector3(0, 2.2, -3.5).applyQuaternion(character.quaternion);
+            camera.position.copy(target).add(offset);
+            camera.lookAt(target);
+        } else if (currentVehicle) {
+            const vData = currentVehicle;
+            const conf = vData.config;
+            let accel = 0;
+            if (keys.w || keys.ArrowUp) accel = conf.accel;
+            if (keys.s || keys.ArrowDown) accel = -conf.brake;
+            
+            if (accel === 0) {
+                if (vData.velocity > 0) vData.velocity = Math.max(0, vData.velocity - conf.brake * delta);
+                if (vData.velocity < 0) vData.velocity = Math.min(0, vData.velocity + conf.brake * delta);
+            }
+            
+            vData.velocity += accel * delta;
+            vData.velocity = Math.max(-conf.speed * 0.5, Math.min(conf.speed, vData.velocity));
+            
+            if (Math.abs(vData.velocity) > 0.1) {
+                let turn = 0;
+                if (keys.a || keys.ArrowLeft) turn = 1;
+                if (keys.d || keys.ArrowRight) turn = -1;
+                const turnFactor = (vData.velocity > 0 ? 1 : -1) * (Math.abs(vData.velocity) / conf.speed);
+                vData.mesh.rotation.y += turn * conf.turnSpeed * turnFactor * delta;
+            }
+            
+            const prevPos = vData.mesh.position.clone();
+            vData.mesh.translateZ(vData.velocity * delta);
+            
+            if (!terrain.canOccupy(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.position.y)) {
+                vData.mesh.position.copy(prevPos);
+                vData.velocity = 0;
+            }
+            
+            vData.mesh.position.y = terrain.getSupportHeight(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.position.y);
+            
+            character.position.copy(vData.mesh.position);
+            character.rotation.y = vData.mesh.rotation.y;
+            
+            dirLight.position.set(vData.mesh.position.x + 50, vData.mesh.position.y + 100, vData.mesh.position.z + 50);
+            dirLight.target.position.copy(vData.mesh.position);
+            
+            minimapTimer += delta;
+            if (minimapTimer > 0.1) {
+                minimapTimer = 0;
+                terrain.updateMap(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.rotation.y);
+            }
+            
+            const cameraDistance = 5.0;
+            const pitchQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), cameraPitch);
+            
+            const cameraOffset = new THREE.Vector3(0, 0, -cameraDistance);
+            cameraOffset.applyQuaternion(pitchQuat);
+            cameraOffset.applyQuaternion(vData.mesh.quaternion);
+            
+            const targetPos = vData.mesh.position.clone();
+            targetPos.y += 1.5;
+            
+            cameraOffset.add(targetPos);
+            camera.position.lerp(cameraOffset, 0.2);
+            
+            const cameraGround = terrain.getSupportHeight(camera.position.x, camera.position.z, camera.position.y);
+            if (camera.position.y < cameraGround + 0.5) camera.position.y = cameraGround + 0.5;
+            
+            camera.lookAt(targetPos);
+            
+        } else {
+            let moveZ = 0;
+
+            if (keys.w || keys.ArrowUp) { moveZ = 1; movingForward = true; }
+            if (keys.s || keys.ArrowDown) { moveZ = -1; movingBackward = true; }
+            if (movingForward && keys.Shift) isRunning = true;
+
+            let rotateY = 0;
+            if (keys.a || keys.ArrowLeft) rotateY = 1;
+            if (keys.d || keys.ArrowRight) rotateY = -1;
+
+            const currentSpeed = isRunning ? speed * 2 : speed;
+            character.rotation.y += rotateY * rotationSpeed * delta;
+            const previous = character.position.clone();
+
+            if (isFlying) {
+                // Arcade-style flight: ignore terrain collision while airborne.
+                character.translateZ(moveZ * currentSpeed * delta);
+                const verticalInput = (keys[' '] ? 1 : 0) - (keys.c ? 1 : 0);
+                character.position.y += verticalInput * currentSpeed * delta;
+                character.position.y = THREE.MathUtils.clamp(character.position.y, 1.5, 180);
+                verticalVelocity = 0;
+                isJumping = false;
+            } else {
+                if (keys[' '] && !jumpHeld && !isJumping) {
+                    isJumping = true;
+                    verticalVelocity = 7;
+                    fadeToAction('jump', 0.1);
+                }
+                character.translateZ(moveZ * currentSpeed * delta);
+
+                let hitVehicle = false;
+                for (const v of spawnedVehicles) {
+                    if (Math.hypot(character.position.x - v.mesh.position.x, character.position.z - v.mesh.position.z) < 2.5) {
+                        hitVehicle = true;
+                        break;
+                    }
+                }
+
+                if (!terrain.canOccupy(character.position.x, character.position.z, character.position.y) ||
+                    checkPlayerCollision(character.position.x, character.position.z, 0.6) || hitVehicle) {
+                    character.position.copy(previous);
+                }
+
+                const support = terrain.getSupportHeight(character.position.x, character.position.z, previous.y);
+                const vertical = verticalStep(previous.y, verticalVelocity, support, delta);
+                character.position.y = vertical.y;
+                verticalVelocity = vertical.velocity;
+                isJumping = !vertical.grounded;
+            }
+            jumpHeld = keys[' '];
+
+            if (mixer && !isJumping) {
+                if (isRunning) fadeToAction('run', 0.2);
+                else if (movingForward) fadeToAction('walk', 0.2);
+                else if (movingBackward) fadeToAction('walkBack', 0.2);
+                else fadeToAction('idle', 0.2);
+            }
+
+
+
+            // Light follows player
+            dirLight.position.set(character.position.x + 50, character.position.y + 100, character.position.z + 50);
+            dirLight.target.position.copy(character.position);
+
+            minimapTimer += delta;
+            if (minimapTimer > 0.1) {
+                minimapTimer = 0;
+                terrain.updateMap(character.position.x, character.position.z, character.rotation.y);
+            }
+
+            // Camera - GTA style
+            const cameraDistance = 2.5; // Zoomed in closer
+            const pitchQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), cameraPitch);
+            
+            const cameraOffset = new THREE.Vector3(0, 0, -cameraDistance);
+            cameraOffset.applyQuaternion(pitchQuat);
+            cameraOffset.applyQuaternion(character.quaternion);
+            
+            const targetPos = character.position.clone();
+            targetPos.y += 1.5;
+            
+            cameraOffset.add(targetPos);
+            
+            camera.position.lerp(cameraOffset, 0.2);
+            
+            // Prevent camera from clipping through the ground
+            const cameraGround = terrain.getSupportHeight(camera.position.x, camera.position.z, camera.position.y);
+            if (camera.position.y < cameraGround + 0.5) {
+                camera.position.y = cameraGround + 0.5;
+            }
+            
+            camera.lookAt(targetPos);
+        }
+
+        // Multiplayer logic
+        if (!character.lastBroadcast || Date.now() - character.lastBroadcast > 50) {
+            let animToBroadcast = 'idle';
+            if (currentVehicle) animToBroadcast = 'idle';
+            else if (isJumping) animToBroadcast = 'jump';
+            else if (isRunning) animToBroadcast = 'run';
+            else if (movingForward) animToBroadcast = 'walk';
+            else if (movingBackward) animToBroadcast = 'walkBack';
+            
+            broadcastState(
+                character.position.x, 
+                character.position.y, 
+                character.position.z, 
+                currentVehicle ? currentVehicle.mesh.rotation.y : character.rotation.y, 
+                animToBroadcast, 
+                currentVehicle ? currentVehicle.modelName : null
+            );
+            character.lastBroadcast = Date.now();
+        }
+        updateRemotePlayers(delta);
+    }
+
+
+    // Town residents stroll around their nearby block.
+    if (character) {
+        let nearbyNPC = false;
+        for (const npc of npcs) {
+            npc.phase += delta*.45;
+            const x=npc.baseX+Math.sin(npc.phase)*2.2;
+            const z=npc.baseZ+Math.cos(npc.phase*.8)*2.2;
+            npc.group.position.x += (x-npc.group.position.x)*Math.min(1,delta*.7);
+            npc.group.position.z += (z-npc.group.position.z)*Math.min(1,delta*.7);
+            npc.group.position.y = terrain.getSupportHeight(npc.group.position.x,npc.group.position.z,npc.group.position.y);
+            npc.group.rotation.y = Math.atan2(x-npc.group.position.x,z-npc.group.position.z);
+            if(!currentVehicle && npc.group.position.distanceTo(character.position)<4) nearbyNPC=true;
+        }
+        if(nearbyNPC && interactionHint.style.display!=='block'){
+            interactionHint.textContent='Press F to talk to this person and earn $150';
+            interactionHint.style.display='block';
+        } else if(!nearbyNPC && interactionHint.textContent.includes('Press F')) {
+            interactionHint.style.display='none';
+        }
+    }
+    for (let i=pulseShots.length-1;i>=0;i--) {
+        const shot=pulseShots[i]; shot.life-=delta;
+        shot.mesh.position.addScaledVector(shot.direction,32*delta);
+        let hit=false;
+        for (const npc of npcs) {
+            if (shot.mesh.position.distanceTo(npc.group.position.clone().add(new THREE.Vector3(0, 1, 0))) < 1.0) {
+                hit = true;
+                policeSystem.raiseWanted(1);
+                npc.phase += Math.PI;
+                interactionHint.textContent = 'A town resident reported the incident! Police alerted.';
+                interactionHint.style.display = 'block';
+                clearTimeout(interactionHint._timer);
+                interactionHint._timer = setTimeout(() => interactionHint.style.display = 'none', 2400);
+                break;
+            }
+        }
+        if (!hit) for(const target of targets) {
+            if(target.mesh.visible && shot.mesh.position.distanceTo(target.mesh.position)<.9) {
+                target.mesh.visible=false; hit=true; setCash(cash+25);
+                interactionHint.textContent='Practice target tagged! +$25';
+                interactionHint.style.display='block';
+                clearTimeout(interactionHint._timer);
+                interactionHint._timer=setTimeout(()=>interactionHint.style.display='none',1600);
+                setTimeout(()=>{target.mesh.visible=true;},3500);
+                break;
+            }
+        }
+        if(hit || shot.life<=0 || Math.abs(shot.mesh.position.x)>180 || Math.abs(shot.mesh.position.z)>180) {
+            scene.remove(shot.mesh); shot.mesh.geometry.dispose(); shot.mesh.material.dispose(); pulseShots.splice(i,1);
+        }
+    }
+    homeSystem.update();
+    policeSystem.update(delta, clock.elapsedTime);
+    missionSystem.update(delta, clock.elapsedTime);
+    trafficSystem.update(delta);
+
+    for(const target of targets) if(target.mesh.visible) {
+        target.mesh.position.y=target.home.y+Math.sin(clock.elapsedTime*1.8+target.phase)*.25;
+        target.mesh.rotation.y+=delta;
+    }
+
+    renderer.render(scene, camera);
+}
+
+
+animate();
+
+// Name modal handling
+const nameModal = document.getElementById('name-modal');
+const nameInput = document.getElementById('player-name-input');
+const joinBtn = document.getElementById('join-btn');
+const playerNameDisplay = document.getElementById('player-name-display');
+
+function handleJoin() {
+    const rawName = nameInput.value.trim() || 'Player';
+    const name = rawName.replace(/[^\w\s\-]/g, '').substring(0, 15).trim() || 'Player';
+    playerNameDisplay.textContent = name;
+    
+    // Resume AudioContext on user gesture
+    if (audioListener.context.state === 'suspended') {
+        audioListener.context.resume();
+    }
+    
+    nameModal.style.opacity = '0';
+    nameModal.style.pointerEvents = 'none';
+    setTimeout(() => {
+        nameModal.style.display = 'none';
+    }, 300);
+    // Focus game window
+    window.focus();
+    
+    // Request mic access and init networking
+    navigator.mediaDevices.getUserMedia({
+        audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+        },
+        video: false
+    })
+        .then(stream => {
+            initNetwork(scene, name, stream, audioListener);
+            const micBtn = document.getElementById('mic-toggle');
+            if (micBtn) micBtn.style.display = 'flex';
+        })
+        .catch(err => {
+            console.warn("Microphone access denied or error:", err);
+            // Fallback without voice chat
+            initNetwork(scene, name, null, audioListener);
+        });
+}
+
+// Ensure AudioContext is resumed on any user interaction
+const resumeAudio = () => {
+    if (audioListener && audioListener.context && audioListener.context.state === 'suspended') {
+        audioListener.context.resume();
+    }
+};
+window.addEventListener('click', resumeAudio);
+window.addEventListener('keydown', resumeAudio);
+
+if (joinBtn) {
+    joinBtn.addEventListener('click', handleJoin);
+}
+if (nameInput) {
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleJoin();
+    });
+}
+
+// Mic mute/unmute toggle
+function updateMicUI(isEnabled) {
+    const btn = document.getElementById('mic-toggle');
+    const iconOn = document.getElementById('mic-icon-on');
+    const iconOff = document.getElementById('mic-icon-off');
+    if (!btn) return;
+    if (isEnabled) {
+        btn.classList.remove('muted');
+        if (iconOn) iconOn.style.display = '';
+        if (iconOff) iconOff.style.display = 'none';
+    } else {
+        btn.classList.add('muted');
+        if (iconOn) iconOn.style.display = 'none';
+        if (iconOff) iconOff.style.display = '';
+    }
+}
+
+const micBtn = document.getElementById('mic-toggle');
+if (micBtn) {
+    micBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        updateMicUI(toggleMic());
+    });
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, select, button')) return;
+    if (e.key === 'm' || e.key === 'M') {
+        updateMicUI(toggleMic());
+    }
+});
+ + Math.floor(amount).toLocaleString() + '. Cash: 
+const gltfLoader = new GLTFLoader();
+const vehicleConfigs = {
+    'ambulance.glb': { speed: 12, turnSpeed: 1.5, accel: 15, brake: 25 },
+    'cop_car.glb': { speed: 16, turnSpeed: 2.0, accel: 20, brake: 30 },
+    'green_car.glb': { speed: 14, turnSpeed: 1.8, accel: 18, brake: 28 },
+    'red_car.glb': { speed: 15, turnSpeed: 1.9, accel: 19, brake: 29 }
+};
+
+document.querySelectorAll('.vehicle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (!character) return;
+        const modelName = btn.dataset.model;
+        const modal = document.getElementById('vehicle-modal');
+        modal.style.opacity = '0';
+        setTimeout(() => modal.style.display = 'none', 300);
+        renderer.domElement.requestPointerLock();
+        
+        gltfLoader.load(`models/vehicles/${modelName}`, (gltf) => {
+            const vehicleGroup = new THREE.Group();
+            const vehicle = gltf.scene;
+            
+            // Adjust local rotation so the model faces the correct direction (forward along Z)
+            vehicle.rotation.y = -Math.PI / 2;
+            
+            // Scale up the vehicles to match character proportions better
+            vehicle.scale.set(2, 2, 2);
+            vehicle.traverse((child) => {
+                if (child.isMesh) {
+                    if (child.name.toLowerCase().includes('collider')) {
+                        child.visible = false;
+                        return;
+                    }
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        if (mat.name && mat.name.toLowerCase().includes('collider')) {
+                            child.visible = false;
+                            return;
+                        }
+                        mat.transparent = false;
+                        mat.depthWrite = true;
+                        mat.depthTest = true;
+                        mat.needsUpdate = true;
+                    });
+                }
+            });
+            
+            vehicleGroup.add(vehicle);
+            vehicleGroup.position.copy(character.position);
+            
+            // Move it 4 units forward in whatever direction the character is facing
+            const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(character.quaternion);
+            vehicleGroup.position.addScaledVector(forward, 4);
+            
+            // Ground the vehicle immediately so it doesn't float when not driven
+            const spawnY = terrain.getSupportHeight(vehicleGroup.position.x, vehicleGroup.position.z, character.position.y);
+            vehicleGroup.position.y = spawnY;
+            
+            scene.add(vehicleGroup);
+            spawnedVehicles.push({
+                mesh: vehicleGroup,
+                velocity: 0,
+                config: vehicleConfigs[modelName] || vehicleConfigs['green_car.glb'],
+                modelName: modelName
+            });
+        });
+    });
+});
+
+document.getElementById('close-vehicle-btn').addEventListener('click', () => {
+    const modal = document.getElementById('vehicle-modal');
+    modal.style.opacity = '0';
+    setTimeout(() => modal.style.display = 'none', 300);
+    renderer.domElement.requestPointerLock();
+});
+
+window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.target.closest('select, input, button')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (keys.hasOwnProperty(key)) {
+        keys[key] = true;
+        e.preventDefault();
+    }
+    
+    if (key === 'g' && character && !currentVehicle && !homeSystem.isInside()) {
+        isFlying = !isFlying;
+        verticalVelocity = 0;
+        isJumping = false;
+        interactionHint.textContent = isFlying
+            ? 'FLIGHT MODE ON · WASD move · Space rise · C descend · G land'
+            : 'FLIGHT MODE OFF';
+        interactionHint.style.display = 'block';
+        clearTimeout(interactionHint._timer);
+        interactionHint._timer = setTimeout(() => { interactionHint.style.display = 'none'; }, 2600);
+    }
+
+    if (key === 'v') {
+        const modal = document.getElementById('vehicle-modal');
+        if (modal.style.display === 'none' || !modal.style.display) {
+            modal.style.display = 'flex';
+            setTimeout(() => modal.style.opacity = '1', 10);
+            document.exitPointerLock();
+        } else {
+            modal.style.opacity = '0';
+            setTimeout(() => modal.style.display = 'none', 300);
+            renderer.domElement.requestPointerLock();
+        }
+    }
+    
+    if (key === 'e') {
+        if (homeSystem.isInside()) {
+            homeSystem.exit();
+            return;
+        }
+        if (homeSystem.enter()) return;
+        if (currentVehicle) {
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(currentVehicle.mesh.quaternion);
+            character.position.copy(currentVehicle.mesh.position).addScaledVector(right, 4);
+            character.position.y = terrain.getWalkableHeight(character.position.x, character.position.z) + 0.02;
+            character.visible = true;
+            currentVehicle = null;
+        } else if (character) {
+            let closest = null;
+            let minDist = Infinity;
+            spawnedVehicles.forEach(v => {
+                const dist = v.mesh.position.distanceTo(character.position);
+                if (dist < 4 && dist < minDist) {
+                    minDist = dist;
+                    closest = v;
+                }
+            });
+            if (closest) {
+                currentVehicle = closest;
+                character.visible = false;
+                // Move character to vehicle to keep map/sync somewhat close
+                character.position.copy(closest.mesh.position);
+            }
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.target.closest('select, input, button')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (keys.hasOwnProperty(key)) {
+        keys[key] = false;
+        e.preventDefault();
+    }
+});
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener('blur', () => { for (const key of Object.keys(keys)) keys[key] = false; });
+
+// Mouse Controls
+let cameraPitch = 0.2;
+
+renderer.domElement.addEventListener('click', () => {
+    if (document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock();
+    }
+});
+
+document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === renderer.domElement && character) {
+        character.rotation.y -= e.movementX * 0.003;
+        cameraPitch += e.movementY * 0.003; // inverted up/down look
+        cameraPitch = Math.max(-0.5, Math.min(1.2, cameraPitch)); // clamp to avoid flipping
+    }
+});
+
+// Game loop
+const speed = 5;
+const rotationSpeed = 3;
+let minimapTimer = 0;
+
+function fadeToAction(name, duration) {
+    if (activeAnimName === name) return;
+    const nextAction = animations[name];
+    if (!nextAction) return;
+    nextAction.reset().fadeIn(duration).play();
+    if (currentAction) currentAction.fadeOut(duration);
+    currentAction = nextAction;
+    activeAnimName = name;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    if (mixer) mixer.update(delta);
+
+    if (character) {
+        let movingForward = false;
+        let movingBackward = false;
+        let isRunning = false;
+        
+        if (homeSystem.isInside()) {
+            let move = 0;
+            if (keys.w || keys.ArrowUp) move = 1;
+            if (keys.s || keys.ArrowDown) move = -1;
+            const turn = (keys.a || keys.ArrowLeft ? 1 : 0) - (keys.d || keys.ArrowRight ? 1 : 0);
+            character.rotation.y += turn * rotationSpeed * delta;
+            character.translateZ(move * speed * delta);
+            character.position.x = THREE.MathUtils.clamp(character.position.x, -6.1, 6.1);
+            character.position.z = THREE.MathUtils.clamp(character.position.z, -5.1, 5.1);
+            character.position.y = 250.2;
+            const target = character.position.clone(); target.y += 1.5;
+            const offset = new THREE.Vector3(0, 2.2, -3.5).applyQuaternion(character.quaternion);
+            camera.position.copy(target).add(offset);
+            camera.lookAt(target);
+        } else if (currentVehicle) {
+            const vData = currentVehicle;
+            const conf = vData.config;
+            let accel = 0;
+            if (keys.w || keys.ArrowUp) accel = conf.accel;
+            if (keys.s || keys.ArrowDown) accel = -conf.brake;
+            
+            if (accel === 0) {
+                if (vData.velocity > 0) vData.velocity = Math.max(0, vData.velocity - conf.brake * delta);
+                if (vData.velocity < 0) vData.velocity = Math.min(0, vData.velocity + conf.brake * delta);
+            }
+            
+            vData.velocity += accel * delta;
+            vData.velocity = Math.max(-conf.speed * 0.5, Math.min(conf.speed, vData.velocity));
+            
+            if (Math.abs(vData.velocity) > 0.1) {
+                let turn = 0;
+                if (keys.a || keys.ArrowLeft) turn = 1;
+                if (keys.d || keys.ArrowRight) turn = -1;
+                const turnFactor = (vData.velocity > 0 ? 1 : -1) * (Math.abs(vData.velocity) / conf.speed);
+                vData.mesh.rotation.y += turn * conf.turnSpeed * turnFactor * delta;
+            }
+            
+            const prevPos = vData.mesh.position.clone();
+            vData.mesh.translateZ(vData.velocity * delta);
+            
+            if (!terrain.canOccupy(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.position.y)) {
+                vData.mesh.position.copy(prevPos);
+                vData.velocity = 0;
+            }
+            
+            vData.mesh.position.y = terrain.getSupportHeight(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.position.y);
+            
+            character.position.copy(vData.mesh.position);
+            character.rotation.y = vData.mesh.rotation.y;
+            
+            dirLight.position.set(vData.mesh.position.x + 50, vData.mesh.position.y + 100, vData.mesh.position.z + 50);
+            dirLight.target.position.copy(vData.mesh.position);
+            
+            minimapTimer += delta;
+            if (minimapTimer > 0.1) {
+                minimapTimer = 0;
+                terrain.updateMap(vData.mesh.position.x, vData.mesh.position.z, vData.mesh.rotation.y);
+            }
+            
+            const cameraDistance = 5.0;
+            const pitchQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), cameraPitch);
+            
+            const cameraOffset = new THREE.Vector3(0, 0, -cameraDistance);
+            cameraOffset.applyQuaternion(pitchQuat);
+            cameraOffset.applyQuaternion(vData.mesh.quaternion);
+            
+            const targetPos = vData.mesh.position.clone();
+            targetPos.y += 1.5;
+            
+            cameraOffset.add(targetPos);
+            camera.position.lerp(cameraOffset, 0.2);
+            
+            const cameraGround = terrain.getSupportHeight(camera.position.x, camera.position.z, camera.position.y);
+            if (camera.position.y < cameraGround + 0.5) camera.position.y = cameraGround + 0.5;
+            
+            camera.lookAt(targetPos);
+            
+        } else {
+            let moveZ = 0;
+
+            if (keys.w || keys.ArrowUp) { moveZ = 1; movingForward = true; }
+            if (keys.s || keys.ArrowDown) { moveZ = -1; movingBackward = true; }
+            if (movingForward && keys.Shift) isRunning = true;
+
+            let rotateY = 0;
+            if (keys.a || keys.ArrowLeft) rotateY = 1;
+            if (keys.d || keys.ArrowRight) rotateY = -1;
+
+            const currentSpeed = isRunning ? speed * 2 : speed;
+            character.rotation.y += rotateY * rotationSpeed * delta;
+            const previous = character.position.clone();
+
+            if (isFlying) {
+                // Arcade-style flight: ignore terrain collision while airborne.
+                character.translateZ(moveZ * currentSpeed * delta);
+                const verticalInput = (keys[' '] ? 1 : 0) - (keys.c ? 1 : 0);
+                character.position.y += verticalInput * currentSpeed * delta;
+                character.position.y = THREE.MathUtils.clamp(character.position.y, 1.5, 180);
+                verticalVelocity = 0;
+                isJumping = false;
+            } else {
+                if (keys[' '] && !jumpHeld && !isJumping) {
+                    isJumping = true;
+                    verticalVelocity = 7;
+                    fadeToAction('jump', 0.1);
+                }
+                character.translateZ(moveZ * currentSpeed * delta);
+
+                let hitVehicle = false;
+                for (const v of spawnedVehicles) {
+                    if (Math.hypot(character.position.x - v.mesh.position.x, character.position.z - v.mesh.position.z) < 2.5) {
+                        hitVehicle = true;
+                        break;
+                    }
+                }
+
+                if (!terrain.canOccupy(character.position.x, character.position.z, character.position.y) ||
+                    checkPlayerCollision(character.position.x, character.position.z, 0.6) || hitVehicle) {
+                    character.position.copy(previous);
+                }
+
+                const support = terrain.getSupportHeight(character.position.x, character.position.z, previous.y);
+                const vertical = verticalStep(previous.y, verticalVelocity, support, delta);
+                character.position.y = vertical.y;
+                verticalVelocity = vertical.velocity;
+                isJumping = !vertical.grounded;
+            }
+            jumpHeld = keys[' '];
+
+            if (mixer && !isJumping) {
+                if (isRunning) fadeToAction('run', 0.2);
+                else if (movingForward) fadeToAction('walk', 0.2);
+                else if (movingBackward) fadeToAction('walkBack', 0.2);
+                else fadeToAction('idle', 0.2);
+            }
+
+
+
+            // Light follows player
+            dirLight.position.set(character.position.x + 50, character.position.y + 100, character.position.z + 50);
+            dirLight.target.position.copy(character.position);
+
+            minimapTimer += delta;
+            if (minimapTimer > 0.1) {
+                minimapTimer = 0;
+                terrain.updateMap(character.position.x, character.position.z, character.rotation.y);
+            }
+
+            // Camera - GTA style
+            const cameraDistance = 2.5; // Zoomed in closer
+            const pitchQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), cameraPitch);
+            
+            const cameraOffset = new THREE.Vector3(0, 0, -cameraDistance);
+            cameraOffset.applyQuaternion(pitchQuat);
+            cameraOffset.applyQuaternion(character.quaternion);
+            
+            const targetPos = character.position.clone();
+            targetPos.y += 1.5;
+            
+            cameraOffset.add(targetPos);
+            
+            camera.position.lerp(cameraOffset, 0.2);
+            
+            // Prevent camera from clipping through the ground
+            const cameraGround = terrain.getSupportHeight(camera.position.x, camera.position.z, camera.position.y);
+            if (camera.position.y < cameraGround + 0.5) {
+                camera.position.y = cameraGround + 0.5;
+            }
+            
+            camera.lookAt(targetPos);
+        }
+
+        // Multiplayer logic
+        if (!character.lastBroadcast || Date.now() - character.lastBroadcast > 50) {
+            let animToBroadcast = 'idle';
+            if (currentVehicle) animToBroadcast = 'idle';
+            else if (isJumping) animToBroadcast = 'jump';
+            else if (isRunning) animToBroadcast = 'run';
+            else if (movingForward) animToBroadcast = 'walk';
+            else if (movingBackward) animToBroadcast = 'walkBack';
+            
+            broadcastState(
+                character.position.x, 
+                character.position.y, 
+                character.position.z, 
+                currentVehicle ? currentVehicle.mesh.rotation.y : character.rotation.y, 
+                animToBroadcast, 
+                currentVehicle ? currentVehicle.modelName : null
+            );
+            character.lastBroadcast = Date.now();
+        }
+        updateRemotePlayers(delta);
+    }
+
+
+    // Town residents stroll around their nearby block.
+    if (character) {
+        let nearbyNPC = false;
+        for (const npc of npcs) {
+            npc.phase += delta*.45;
+            const x=npc.baseX+Math.sin(npc.phase)*2.2;
+            const z=npc.baseZ+Math.cos(npc.phase*.8)*2.2;
+            npc.group.position.x += (x-npc.group.position.x)*Math.min(1,delta*.7);
+            npc.group.position.z += (z-npc.group.position.z)*Math.min(1,delta*.7);
+            npc.group.position.y = terrain.getSupportHeight(npc.group.position.x,npc.group.position.z,npc.group.position.y);
+            npc.group.rotation.y = Math.atan2(x-npc.group.position.x,z-npc.group.position.z);
+            if(!currentVehicle && npc.group.position.distanceTo(character.position)<4) nearbyNPC=true;
+        }
+        if(nearbyNPC && interactionHint.style.display!=='block'){
+            interactionHint.textContent='Press F to talk to this person and earn $150';
+            interactionHint.style.display='block';
+        } else if(!nearbyNPC && interactionHint.textContent.includes('Press F')) {
+            interactionHint.style.display='none';
+        }
+    }
+    for (let i=pulseShots.length-1;i>=0;i--) {
+        const shot=pulseShots[i]; shot.life-=delta;
+        shot.mesh.position.addScaledVector(shot.direction,32*delta);
+        let hit=false;
+        for (const npc of npcs) {
+            if (shot.mesh.position.distanceTo(npc.group.position.clone().add(new THREE.Vector3(0, 1, 0))) < 1.0) {
+                hit = true;
+                policeSystem.raiseWanted(1);
+                npc.phase += Math.PI;
+                interactionHint.textContent = 'A town resident reported the incident! Police alerted.';
+                interactionHint.style.display = 'block';
+                clearTimeout(interactionHint._timer);
+                interactionHint._timer = setTimeout(() => interactionHint.style.display = 'none', 2400);
+                break;
+            }
+        }
+        if (!hit) for(const target of targets) {
+            if(target.mesh.visible && shot.mesh.position.distanceTo(target.mesh.position)<.9) {
+                target.mesh.visible=false; hit=true; setCash(cash+25);
+                interactionHint.textContent='Practice target tagged! +$25';
+                interactionHint.style.display='block';
+                clearTimeout(interactionHint._timer);
+                interactionHint._timer=setTimeout(()=>interactionHint.style.display='none',1600);
+                setTimeout(()=>{target.mesh.visible=true;},3500);
+                break;
+            }
+        }
+        if(hit || shot.life<=0 || Math.abs(shot.mesh.position.x)>180 || Math.abs(shot.mesh.position.z)>180) {
+            scene.remove(shot.mesh); shot.mesh.geometry.dispose(); shot.mesh.material.dispose(); pulseShots.splice(i,1);
+        }
+    }
+    homeSystem.update();
+    policeSystem.update(delta, clock.elapsedTime);
+    missionSystem.update(delta, clock.elapsedTime);
+    trafficSystem.update(delta);
+
+    for(const target of targets) if(target.mesh.visible) {
+        target.mesh.position.y=target.home.y+Math.sin(clock.elapsedTime*1.8+target.phase)*.25;
+        target.mesh.rotation.y+=delta;
+    }
+
+    renderer.render(scene, camera);
+}
+
+
+animate();
+
+// Name modal handling
+const nameModal = document.getElementById('name-modal');
+const nameInput = document.getElementById('player-name-input');
+const joinBtn = document.getElementById('join-btn');
+const playerNameDisplay = document.getElementById('player-name-display');
+
+function handleJoin() {
+    const rawName = nameInput.value.trim() || 'Player';
+    const name = rawName.replace(/[^\w\s\-]/g, '').substring(0, 15).trim() || 'Player';
+    playerNameDisplay.textContent = name;
+    
+    // Resume AudioContext on user gesture
+    if (audioListener.context.state === 'suspended') {
+        audioListener.context.resume();
+    }
+    
+    nameModal.style.opacity = '0';
+    nameModal.style.pointerEvents = 'none';
+    setTimeout(() => {
+        nameModal.style.display = 'none';
+    }, 300);
+    // Focus game window
+    window.focus();
+    
+    // Request mic access and init networking
+    navigator.mediaDevices.getUserMedia({
+        audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+        },
+        video: false
+    })
+        .then(stream => {
+            initNetwork(scene, name, stream, audioListener);
+            const micBtn = document.getElementById('mic-toggle');
+            if (micBtn) micBtn.style.display = 'flex';
+        })
+        .catch(err => {
+            console.warn("Microphone access denied or error:", err);
+            // Fallback without voice chat
+            initNetwork(scene, name, null, audioListener);
+        });
+}
+
+// Ensure AudioContext is resumed on any user interaction
+const resumeAudio = () => {
+    if (audioListener && audioListener.context && audioListener.context.state === 'suspended') {
+        audioListener.context.resume();
+    }
+};
+window.addEventListener('click', resumeAudio);
+window.addEventListener('keydown', resumeAudio);
+
+if (joinBtn) {
+    joinBtn.addEventListener('click', handleJoin);
+}
+if (nameInput) {
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleJoin();
+    });
+}
+
+// Mic mute/unmute toggle
+function updateMicUI(isEnabled) {
+    const btn = document.getElementById('mic-toggle');
+    const iconOn = document.getElementById('mic-icon-on');
+    const iconOff = document.getElementById('mic-icon-off');
+    if (!btn) return;
+    if (isEnabled) {
+        btn.classList.remove('muted');
+        if (iconOn) iconOn.style.display = '';
+        if (iconOff) iconOff.style.display = 'none';
+    } else {
+        btn.classList.add('muted');
+        if (iconOn) iconOn.style.display = 'none';
+        if (iconOff) iconOff.style.display = '';
+    }
+}
+
+const micBtn = document.getElementById('mic-toggle');
+if (micBtn) {
+    micBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        updateMicUI(toggleMic());
+    });
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, select, button')) return;
+    if (e.key === 'm' || e.key === 'M') {
+        updateMicUI(toggleMic());
+    }
+});
+ + cash.toLocaleString(), '#86efac');
+        return;
+    }
+    if (command === 'write') {
+        const message = parts.join(' ');
+        if (!message) { commandMessage('Usage: /write your message'); return; }
+        commandMessage('You: ' + message, '#f0abfc');
+        return;
+    }
+    commandMessage('Unknown command. Type /help.', '#fca5a5');
+}
+commandInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+        const value = commandInput.value;
+        commandInput.value = '';
+        commandMessage('> ' + value, '#c4b5fd');
+        runGtaCommand(value);
+    } else if (event.key === 'Escape') closeCommandConsole();
+    event.stopPropagation();
+});
+window.addEventListener('keydown', event => {
+    if (commandPanel.style.display === 'block') return;
+    if (event.repeat || event.target.closest('input,textarea,button,select')) return;
+    if (event.key === '/' || event.key === 'Enter') {
+        event.preventDefault();
+        openCommandConsole();
+    }
+});
+
 const gltfLoader = new GLTFLoader();
 const vehicleConfigs = {
     'ambulance.glb': { speed: 12, turnSpeed: 1.5, accel: 15, brake: 25 },
