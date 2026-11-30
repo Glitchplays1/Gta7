@@ -284,11 +284,11 @@ export const spawnedVehicles = [];
 export let currentVehicle = null;
 
  
-// GTA 7 slash-command console. Press T, /, Enter, or the COMMANDS button to open.
+// GTA 7 Minecraft-style slash command autocomplete.
 const commandPanel = document.createElement('div');
 commandPanel.id = 'gta7-command-panel';
-commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:50%;top:16%;transform:translateX(-50%);width:min(560px,92vw);padding:14px;background:rgba(9,8,18,.96);border:1px solid #a855f7;border-radius:14px;color:#fff;font:14px Arial,sans-serif;box-shadow:0 12px 40px #000a';
-commandPanel.innerHTML = '<div style="font-weight:800;color:#d8b4fe;margin-bottom:8px">GTA 7 COMMANDS <span style="float:right;font-weight:400;color:#aaa">Enter run · Esc close</span></div><div id="gta7-command-log" style="max-height:150px;overflow:auto;margin-bottom:10px;color:#ddd;line-height:1.5">Type /help to see commands.</div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/help" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #8b5cf6;background:#171322;color:white;font:16px monospace;outline:none">';
+commandPanel.style.cssText = 'display:none;position:fixed;z-index:20000;left:12px;bottom:58px;width:min(340px,calc(100vw - 24px));color:#fff;font:13px Arial,sans-serif;text-shadow:1px 1px #000';
+commandPanel.innerHTML = '<div id="gta7-command-suggestions" style="display:none;max-height:190px;overflow:auto;background:rgba(0,0,0,.82);padding:7px 9px 4px;border:1px solid rgba(255,255,255,.12);border-bottom:0"></div><div id="gta7-command-log" style="max-height:76px;overflow:auto;background:rgba(0,0,0,.62);padding:4px 8px;color:#ddd;line-height:1.45"></div><input id="gta7-command-input" autocomplete="off" spellcheck="false" placeholder="/" style="box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.88);color:white;font:14px monospace;outline:none">';
 document.body.appendChild(commandPanel);
 
 const commandOpenButton = document.createElement('button');
@@ -296,9 +296,21 @@ commandOpenButton.type = 'button';
 commandOpenButton.textContent = '⌨ COMMANDS';
 commandOpenButton.style.cssText = 'position:fixed;z-index:19999;top:14px;left:14px;padding:10px 14px;border:1px solid #a855f7;border-radius:10px;background:#21102f;color:white;font-weight:800;cursor:pointer';
 document.body.appendChild(commandOpenButton);
-commandOpenButton.addEventListener('click', openCommandConsole);
+commandOpenButton.addEventListener('click', () => openCommandConsole('/'));
+
 const commandInput = commandPanel.querySelector('#gta7-command-input');
 const commandLog = commandPanel.querySelector('#gta7-command-log');
+const commandSuggestions = commandPanel.querySelector('#gta7-command-suggestions');
+const gtaCommands = [
+    {name:'/help', detail:'Show all commands'},
+    {name:'/fly', detail:'Toggle flight mode'},
+    {name:'/tp', detail:'Teleport to coordinates'},
+    {name:'/give', detail:'Give yourself cash'},
+    {name:'/write', detail:'Display a message'}
+];
+let selectedSuggestion = 0;
+let visibleSuggestions = [];
+
 function commandMessage(message, color = '#ddd') {
     const line = document.createElement('div');
     line.textContent = message;
@@ -306,10 +318,48 @@ function commandMessage(message, color = '#ddd') {
     commandLog.appendChild(line);
     commandLog.scrollTop = commandLog.scrollHeight;
 }
-function openCommandConsole() {
+function renderCommandSuggestions() {
+    const value = commandInput.value.trim().toLowerCase();
+    const first = value.split(/\s+/)[0];
+    visibleSuggestions = value.startsWith('/') && !value.includes(' ')
+        ? gtaCommands.filter(item => item.name.startsWith(first))
+        : value === '/give' || value.startsWith('/give ')
+            ? [{name:'/give money',detail:'Add cash to your account'},{name:'/give cash',detail:'Add cash to your account'}].filter(item => item.name.startsWith(value))
+            : value === '/fly' || value.startsWith('/fly ')
+                ? [{name:'/fly on',detail:'Enable flight'},{name:'/fly off',detail:'Disable flight'}].filter(item => item.name.startsWith(value))
+                : [];
+    commandSuggestions.replaceChildren();
+    if (!visibleSuggestions.length) {
+        commandSuggestions.style.display = 'none';
+        return;
+    }
+    commandSuggestions.style.display = 'block';
+    selectedSuggestion = Math.min(selectedSuggestion, visibleSuggestions.length - 1);
+    visibleSuggestions.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:3px 5px;color:' + (index === selectedSuggestion ? '#fff' : '#c7c7c7') + ';background:' + (index === selectedSuggestion ? 'rgba(255,255,255,.16)' : 'transparent') + ';font:13px monospace;cursor:pointer';
+        const name = document.createElement('span');
+        name.textContent = item.name;
+        const detail = document.createElement('span');
+        detail.textContent = item.detail;
+        detail.style.cssText = 'font:11px Arial,sans-serif;color:#aaa';
+        row.append(name, detail);
+        row.addEventListener('mousedown', event => {
+            event.preventDefault();
+            commandInput.value = item.name + (item.name === '/give money' || item.name === '/give cash' ? ' ' : '');
+            renderCommandSuggestions();
+            commandInput.focus();
+        });
+        commandSuggestions.appendChild(row);
+    });
+}
+function openCommandConsole(initialValue = '/') {
     commandPanel.style.display = 'block';
+    commandInput.value = initialValue;
+    renderCommandSuggestions();
     document.exitPointerLock?.();
     commandInput.focus();
+    commandInput.setSelectionRange(commandInput.value.length, commandInput.value.length);
 }
 function closeCommandConsole() {
     commandPanel.style.display = 'none';
@@ -373,20 +423,35 @@ function runGtaCommand(raw) {
     }
     commandMessage('Unknown command. Type /help.', '#fca5a5');
 }
-commandInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
+commandInput.addEventListener('input', () => { selectedSuggestion = 0; renderCommandSuggestions(); });
+commandInput.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' && visibleSuggestions.length) {
+        event.preventDefault();
+        selectedSuggestion = (selectedSuggestion + 1) % visibleSuggestions.length;
+        renderCommandSuggestions();
+    } else if (event.key === 'ArrowUp' && visibleSuggestions.length) {
+        event.preventDefault();
+        selectedSuggestion = (selectedSuggestion - 1 + visibleSuggestions.length) % visibleSuggestions.length;
+        renderCommandSuggestions();
+    } else if (event.key === 'Tab' && visibleSuggestions.length) {
+        event.preventDefault();
+        const item = visibleSuggestions[selectedSuggestion];
+        commandInput.value = item.name + (item.name === '/give money' || item.name === '/give cash' ? ' ' : '');
+        renderCommandSuggestions();
+    } else if (event.key === 'Enter') {
         const value = commandInput.value;
         commandInput.value = '';
         runGtaCommand(value);
+        renderCommandSuggestions();
     } else if (event.key === 'Escape') {
         closeCommandConsole();
     }
 });
-window.addEventListener('keydown', (event) => {
+window.addEventListener('keydown', event => {
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
     if (event.key === '/' || event.key.toLowerCase() === 't') {
         event.preventDefault();
-        openCommandConsole();
+        openCommandConsole('/');
     }
 });
 
