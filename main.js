@@ -277,7 +277,7 @@ loader.load('animations/male_character/Idle.fbx', function (fbx) {
 
 // Controls
 let isFlying = false;
-const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false, Shift: false, Control: false, ' ': false };
+const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false, Shift: false, c: false, ' ': false };
 
 // Vehicle Data
 export const spawnedVehicles = [];
@@ -361,7 +361,7 @@ document.getElementById('close-vehicle-btn').addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-    if (e.target.closest('select, input, button')) return;
+    if (e.repeat || e.target.closest('select, input, button')) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (keys.hasOwnProperty(key)) {
         keys[key] = true;
@@ -373,7 +373,7 @@ window.addEventListener('keydown', (e) => {
         verticalVelocity = 0;
         isJumping = false;
         interactionHint.textContent = isFlying
-            ? 'FLIGHT MODE ON · WASD move · Space rise · Ctrl descend · G land'
+            ? 'FLIGHT MODE ON · WASD move · Space rise · C descend · G land'
             : 'FLIGHT MODE OFF';
         interactionHint.style.display = 'block';
         clearTimeout(interactionHint._timer);
@@ -579,7 +579,7 @@ function animate() {
             if (isFlying) {
                 // Arcade-style flight: ignore terrain collision while airborne.
                 character.translateZ(moveZ * currentSpeed * delta);
-                const verticalInput = (keys[' '] ? 1 : 0) - (keys.Control ? 1 : 0);
+                const verticalInput = (keys[' '] ? 1 : 0) - (keys.c ? 1 : 0);
                 character.position.y += verticalInput * currentSpeed * delta;
                 character.position.y = THREE.MathUtils.clamp(character.position.y, 1.5, 180);
                 verticalVelocity = 0;
